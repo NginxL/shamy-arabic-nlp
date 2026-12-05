@@ -6,7 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Added edge-case tests for `strip_diacritics()` and `squeeze_repeats()` covering empty input, non-Arabic text, `keep=1` and `keep=3`, a tatweel run and mixed scripts (#312).
+- Added a subprocess regression test that runs `examples/quickstart.py` from another directory (#158).
+- Added guards that every public `__all__` name exists and that `DIALECTS` keeps its documented order (#156).
+- Added a corpus guard that keeps `TRAIN` aligned with `DIALECTS` and at least 20 sentences per label (#157).
+- Added `examples/normalize_options.py` to show all normalization switches side by side (#159).
+- Added an end-to-end train, save, load and predict example for `DialectClassifier` (#160).
+- Added `examples/extend_lexicon.py` to demonstrate a process-local Arabizi lexicon extension (#161).
+- Documented `fold_presentation_forms()` in the quick start and API table with a runnable example (#162).
+- Added API docstrings for `DialectClassifier.predict()`, `predict_proba()`, `save()` and `load()` (#163).
+- Regression coverage that saved models keep Arabic features as readable UTF-8 instead of `\\u` escapes (#165).
+- Documented the one-in-four-token threshold and Arabic-letter exclusion used by `is_arabizi()` (#166).
+- Arabizi `bardo` (Egyptian "also") converts to `برضو` instead of `بردو` (#258).
+- Arabizi holiday and wish words and phrases (`kol sana w enta tayeb`, `ramadan kareem`, `el salama`, `ta7iyati`) convert to their standard spelling (#290).
+- Arabizi feeling words `za3lan`, `farhan`, `3atshan`, `ga3an`, `na3san` and `mabsoot` keep their long alef or vowel (`زعلان`, `فرحان`, `عطشان`, `جعان`, `نعسان`, `مبسوط`) (#297).
 - Regression test for `default_classifier()` cache reuse and sorted dialect labels.
+- Regression test that `normalize()` leaves Latin text and emoji untouched, strips Arabic diacritics in mixed Latin/Arabic/emoji text without touching the rest, and returns `''` for empty or whitespace-only input (spaces, newline/tab, no-break space).
+- Regression tests for two non-Arabic edge cases in `normalize()`: a run of three or more identical emoji collapses like any other repeat (`😀😀😀` becomes `😀`), and a byte order mark is stripped in any position, so a string of only a mark and spaces normalizes to `''`.
+- Regression test that `normalize()` is idempotent: normalizing an already-normalized string is a no-op, including where stripping diacritics exposes a new run of repeated letters.
 - Python 3.8-compatible parameter and return annotations for the public `DialectClassifier` methods.
 - Added a doctest regression test for the first Python example in README.md.
 - Regression coverage for large numbers, decimals, thousands separators, Arabic-Indic digits, and repeat-handling options in `normalize()`.
@@ -15,6 +32,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - `arabizi_to_arabic()` keeps the final alef in `mar7aba` (including capitalized and punctuated forms), matching `marhaba`.
+- `DialectClassifier.load()` rejects a model whose `priors` keys differ from its `counts` keys with `ValueError` ("not a valid saved DialectClassifier model"), instead of loading it and failing later in `predict()` with `KeyError`.
+
+### Changed
+- The project is now managed with [uv](https://docs.astral.sh/uv/): the test dependency lives in the `dev` group of `[dependency-groups]`, `uv.lock` pins it, and CI runs `uv sync --locked` plus `uv run pytest` on both the Linux matrix and the Windows job. The build backend moved from setuptools to `uv_build`; the published sdist and wheel carry the same files as before, with the licence declared as the SPDX expression `MIT`. The package itself still has no dependencies, and `pip install shamy-arabic-nlp` is unchanged.
+
+### Fixed
+- Public text functions (`strip_diacritics`, `to_ascii_digits`, `squeeze_repeats`, `normalize`, `is_arabizi`, `arabizi_to_arabic`, `predict_dialect`) now validate that input is a `str` and raise a consistent `TypeError` naming the function and received type (#271).
+- `normalize()` now strips invisible direction marks and zero-width characters (`U+200B`, `U+200C`, `U+200E`, `U+200F`, `U+FEFF`) while preserving `U+200D` (ZWJ) (#270).
 - `DialectClassifier.__init__()` now rejects `alpha <= 0` with `ValueError` instead of failing later with a math domain error during `scores()`.
 - `DialectClassifier.load()` now raises a path-specific `ValueError` when `counts` or any per-label value in it is not a dict.
 - `normalize()` and `squeeze_repeats()` no longer collapse an ellipsis: `...` is left alone instead of being squeezed into a single dot. Stretched letters are still collapsed.

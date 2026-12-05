@@ -2,10 +2,19 @@ import doctest
 import pathlib
 import re
 import json
+import os
+import subprocess
+import sys
 import pytest
+import shamy_arabic
 from shamy_arabic import (normalize, strip_diacritics, to_ascii_digits, squeeze_repeats,
                           arabizi_to_arabic, is_arabizi, DialectClassifier, predict_dialect, DIALECTS)
 from shamy_arabic._corpus import TRAIN, TEST
+
+
+def test_public_names_and_dialect_order():
+    assert all(hasattr(shamy_arabic, name) for name in shamy_arabic.__all__)
+    assert DIALECTS == ("MSA", "EGY", "GLF", "LEV", "MAG")
 
 
 def test_strip_diacritics():
@@ -16,6 +25,20 @@ def test_digits_and_repeats():
     assert to_ascii_digits("٢٠٢٤ و۱۲") == "2024 و12"
     assert squeeze_repeats("جداااا", 1) == "جدا"
     assert squeeze_repeats("هههه", 2) == "هه"
+
+def test_strip_diacritics_edge_cases():
+    assert strip_diacritics("") == ""
+    assert strip_diacritics("hello") == "hello"
+    assert strip_diacritics("ـــ") == ""
+    assert strip_diacritics("hello مُحَمَّد 123") == "hello محمد 123"
+
+def test_squeeze_repeats_edge_cases():
+    assert squeeze_repeats("", 1) == ""
+    assert squeeze_repeats("hello", 1) == "hello"
+    assert squeeze_repeats("هههههه", 1) == "ه"
+    assert squeeze_repeats("هههههه", 3) == "ههه"
+    assert squeeze_repeats("كـــــتاب", 2) == "كــتاب"
+    assert squeeze_repeats("هههههه hello coool", 2) == "هه hello cool"
 
 def test_normalize_arabic_number_separators():
     assert normalize("٣٫١٤ و ١٬٢٣٤") == "3.14 و 1,234"
@@ -48,6 +71,53 @@ def test_normalize_persian_urdu_lookalikes(src, expected):
 ])
 def test_normalize_disabled_steps(options, src, expected):
     assert normalize(src, **options) == expected
+
+_NON_ARABIC_AND_BLANK = [
+    ("Hello 😀 World", "Hello 😀 World"),
+    ("Hello مُحَمَّد 😀", "Hello محمد 😀"),
+    ("", ""),
+    ("   ", ""),
+    ("\n\t", ""),
+    ("\u00a0", ""),
+]
+
+
+@pytest.mark.parametrize("src,expected", _NON_ARABIC_AND_BLANK)
+def test_normalize_non_arabic_and_blank_input(src, expected):
+    assert normalize(src) == expected
+
+
+@pytest.mark.parametrize("src", [
+    *(src for src, _ in _NON_ARABIC_AND_BLANK),
+    "مصرررر ٣",
+    "٣٫١٤ و ١٬٢٣٤",
+    "كِــتاب",
+    "سعر 1000 جنيهههه",
+    "مَمَمَم",
+])
+def test_normalize_is_idempotent(src):
+    once = normalize(src)
+    assert normalize(once) == once
+
+
+@pytest.mark.parametrize("src,expected", [
+    ("😀", "😀"),
+    ("😀😀", "😀😀"),
+    ("😀😀😀", "😀"),
+    ("wow 😀😀😀 nice", "wow 😀 nice"),
+    ("😀😁😀", "😀😁😀"),
+])
+def test_normalize_collapses_runs_of_repeated_emoji(src, expected):
+    assert normalize(src) == expected
+
+
+@pytest.mark.parametrize("src,expected", [
+    ("\ufeffHello", "Hello"),
+    ("a\ufeffb", "ab"),
+    ("\ufeff   ", ""),
+])
+def test_normalize_strips_byte_order_mark(src, expected):
+    assert normalize(src) == expected
 
 @pytest.mark.parametrize("src,exp", [
     ("ana", "انا"),
@@ -141,6 +211,28 @@ def test_mar7aba_keeps_final_alef(src, expected):
     assert arabizi_to_arabic(src) == expected
 
 
+@pytest.mark.parametrize("src,exp", [
+    ("bardo", "برضو"),
+    ("ana bardo 3ayez", "انا برضو عايز"),
+])
+def test_arabizi_bardo_also(src, exp):
+    """'bardo' means 'also' in Egyptian Arabic and is written برضو (issue #258)."""
+    assert arabizi_to_arabic(src) == exp
+
+
+@pytest.mark.parametrize("src,exp", [
+    ("za3lan", "زعلان"),
+    ("farhan", "فرحان"),
+    ("3atshan", "عطشان"),
+    ("ga3an", "جعان"),
+    ("na3san", "نعسان"),
+    ("mabsoot", "مبسوط"),
+])
+def test_arabizi_feeling_words_keep_alef(src, exp):
+    """Feeling words ending in long alef + nun keep the alef and the ta/tah letters (issue #297)."""
+    assert arabizi_to_arabic(src) == exp
+
+
 def test_arabizi_keeps_punctuation_and_arabic():
     assert arabizi_to_arabic("ahlan, ezayak?") == "اهلا، ازيك؟"
     assert arabizi_to_arabic("مرحبا") == "مرحبا"
@@ -161,6 +253,11 @@ def test_classifier_heldout_accuracy():
     acc = clf.accuracy(TEST)
     print("held-out accuracy", acc)
     assert acc >= 0.8
+
+
+def test_train_labels_match_public_dialects():
+    assert set(TRAIN) == set(DIALECTS)
+    assert all(len(TRAIN[label]) >= 20 for label in DIALECTS)
 
 
 def test_classifier_accuracy_handles_empty_data():
@@ -208,8 +305,32 @@ def test_proba_and_save_load(tmp_path):
     clf2 = DialectClassifier.load(f)
     assert clf2.predict("ايه الحلاوة دي") == clf.predict("ايه الحلاوة دي")
 
+
+def test_save_writes_readable_utf8(tmp_path):
+    model = DialectClassifier().fit({"EGY": ["ازيك يا باشا"]})
+    path = tmp_path / "m.json"
+    model.save(path)
+
+    text = path.read_text(encoding="utf-8")
+    assert "ازيك" in text
+    assert "\\u" not in text
+
 def test_pipeline_arabizi_then_dialect():
     assert predict_dialect(arabizi_to_arabic("ezayak ya basha eh el a5bar")) == "EGY"
+
+
+def test_quickstart_runs_from_another_directory(tmp_path):
+    path = pathlib.Path(__file__).parent.parent / "examples" / "quickstart.py"
+    result = subprocess.run(
+        [sys.executable, path],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert "trained on 4 sentences" in result.stdout
 
 
 @pytest.mark.parametrize("src,exp", [
@@ -531,3 +652,158 @@ def test_classifier_load_rejects_bad_counts(tmp_path, bad_counts):
 
     with pytest.raises(ValueError, match="not a valid saved"):
         DialectClassifier.load(path)
+
+
+@pytest.mark.parametrize("priors", [
+    {"EGY": -0.69},                          # missing GLF
+    {"EGY": -0.69, "GLF": -0.69, "LEV": -1.0},  # extra LEV with no counts
+])
+def test_classifier_load_rejects_priors_mismatch(tmp_path, priors):
+    counts = {"EGY": {"w:ازيك": 1}, "GLF": {"w:شلونك": 1}}
+    path = tmp_path / "priors-mismatch-model.json"
+    path.write_text(json.dumps({"alpha": 0.3, "counts": counts, "priors": priors}), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not a valid saved"):
+        DialectClassifier.load(path)
+
+
+@pytest.mark.parametrize("bad_keep", [1.5, True, "2"])
+def test_squeeze_repeats_rejects_non_int_keep(bad_keep):
+    with pytest.raises(TypeError, match="keep must be an int"):
+        squeeze_repeats("aaaa", keep=bad_keep)
+
+
+def test_squeeze_repeats_keeps_valid_int():
+    assert squeeze_repeats("aaaa", keep=2) == "aa"
+
+
+@pytest.mark.parametrize("bad_alpha", [float("nan"), float("inf"), float("-inf")])
+def test_classifier_rejects_non_finite_alpha(bad_alpha):
+    with pytest.raises(ValueError, match="alpha must be > 0"):
+        DialectClassifier(alpha=bad_alpha)
+
+
+def test_classifier_valid_alpha_works():
+    clf = DialectClassifier(alpha=0.3).fit({"EGY": ["ازيك"], "MSA": ["كيف"]})
+    assert clf.predict("ازيك") == "EGY"
+
+
+def test_dialect_features_strip_surrounding_punctuation():
+    from shamy_arabic.dialect import _features
+
+    feats = _features("انا بحبك جدا!!")
+    assert "w:جدا" in feats
+    assert "w:جدا!!" not in feats
+    assert "c:!!" not in feats
+    assert "c:!$" not in feats
+    assert "c:!!$" not in feats
+    assert _features("انا بحبك جدا!!") == _features("انا بحبك جدا")
+    assert _features("!!! ؟؟؟") == []
+    assert _features("جدا") == [
+        "w:جدا",
+        "c:^ج", "c:جد", "c:دا", "c:ا$",
+        "c:^جد", "c:جدا", "c:دا$",
+        "c:^جدا", "c:جدا$",
+    ]
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("أهلا\u200f بكم", "اهلا بكم"),
+        ("أهلا\u200e بكم", "اهلا بكم"),
+        ("كلمة\u200cكلمة", "كلمةكلمة"),
+        ("كلمة\u200bكلمة", "كلمةكلمة"),
+        ("\ufeffأهلا بكم", "اهلا بكم"),
+    ],
+)
+def test_normalize_strips_invisible_marks(raw, expected):
+    assert normalize(raw) == expected
+
+
+def test_normalize_keeps_zero_width_joiner():
+    assert normalize("كلمة\u200dكلمة") == "كلمة\u200dكلمة"
+
+
+@pytest.mark.parametrize(
+    "fn_name",
+    [
+        "strip_diacritics",
+        "to_ascii_digits",
+        "squeeze_repeats",
+        "normalize",
+        "is_arabizi",
+        "arabizi_to_arabic",
+        "predict_dialect",
+    ],
+)
+@pytest.mark.parametrize("bad_input,expected_type", [(None, "NoneType"), (5, "int")])
+def test_public_text_functions_reject_non_str(fn_name, bad_input, expected_type):
+    import shamy_arabic
+
+    fn = getattr(shamy_arabic, fn_name)
+    with pytest.raises(TypeError, match=rf"{fn_name}\(\) expects a str, got {expected_type}"):
+        fn(bad_input)
+
+
+@pytest.mark.parametrize("word,expected", [
+    ("iskandariya", "اسكندرية"),
+])
+def test_arabizi_iskandariya(word, expected):
+    assert arabizi_to_arabic(word) == expected
+    assert arabizi_to_arabic(f"ana raye7 {word} bokra") == f"انا رايح {expected} بكرة"
+
+
+@pytest.mark.parametrize("word,expected", [
+    ("gay3an", "جعان"),
+    ("wi7sha", "وحشة"),
+])
+def test_arabizi_gay3an_and_wi7sha(word, expected):
+    assert arabizi_to_arabic(word) == expected
+    assert expected in arabizi_to_arabic(f"ana {word} awi")
+
+
+@pytest.mark.parametrize("word,expected", [
+    ("3shan", "عشان"),
+    ("khalas", "خلاص"),
+    ("ezzay", "ازاي"),
+    ("ta7iya", "تحية"),
+    ("salama", "سلامة"),
+    ("sha3er", "شاعر"),
+])
+def test_arabizi_lexicon_batch_3(word, expected):
+    assert arabizi_to_arabic(word) == expected
+    assert expected in arabizi_to_arabic(f"ana {word} tamam")
+
+
+@pytest.mark.parametrize("src,expected", [
+    ("kol sana w enta tayeb", "كل سنة و انت طيب"),
+    ("ramadan kareem", "رمضان كريم"),
+    ("7amdellah 3ala el salama", "حمدلله على السلامة"),
+    ("ta7iyati", "تحياتي"),
+    ("kol", "كل"),
+    ("sana", "سنة"),
+    ("tayeb", "طيب"),
+    ("ramadan", "رمضان"),
+    ("salama", "سلامة"),
+    ("3eed sa3eed", "عيد سعيد"),
+    ("mabrouk", "مبروك"),
+])
+def test_arabizi_holiday_and_wish_phrases(src, expected):
+    assert arabizi_to_arabic(src) == expected
+
+
+@pytest.mark.parametrize("src,expected", [
+    # A phrase inside a URL, handle, hashtag, email address or longer word is not converted.
+    ("https://ex.com/kol sana", "https://ex.com/kol سنة"),
+    ("www.ex.com/ramadan kareem", "www.ex.com/ramadan كريم"),
+    ("@kol sana", "@kol سنة"),
+    ("#ramadan_kareem", "#ramadan_kareem"),
+    ("mail kol@x.com sana", "ميل kol@x.com سنة"),
+    ("xramadan kareem", "كسرمدن كريم"),
+    ("ramadan kareemo", "رمضان كريمو"),
+    # Punctuation after a phrase is a word boundary, so the phrase still converts.
+    ("ramadan kareem!", "رمضان كريم!"),
+])
+def test_arabizi_holiday_phrase_boundaries(src, expected):
+    assert arabizi_to_arabic(src) == expected

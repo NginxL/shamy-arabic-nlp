@@ -2,19 +2,31 @@
 Pure Python. Trained on a small built-in seed corpus by default; retrain with your own data."""
 import json
 import math
+import unicodedata
 from os import PathLike
 from typing import Dict, Iterable, Optional, Tuple, Union
 from collections import Counter, defaultdict
 
-from .normalize import normalize
+from .normalize import _check_text, normalize
 from ._corpus import TRAIN
 
 DIALECTS = ("MSA", "EGY", "GLF", "LEV", "MAG")
 
 
+def _strip_surrounding_punct(token: str) -> str:
+    start = 0
+    end = len(token)
+    while start < end and unicodedata.category(token[start]).startswith("P"):
+        start += 1
+    while end > start and unicodedata.category(token[end - 1]).startswith("P"):
+        end -= 1
+    return token[start:end]
+
+
 def _features(text, n_range=(2, 4)):
+    """Extract word and character n-gram features; surrounding punctuation is stripped from tokens."""
     t = normalize(text, ya=True, repeats=1)
-    words = t.split()
+    words = [w for raw in t.split() if (w := _strip_surrounding_punct(raw))]
     feats = ["w:" + w for w in words]
     for w in words:
         pw = f"^{w}$"
@@ -33,7 +45,7 @@ class DialectClassifier:
     Call ``fit()`` before ``predict()``, ``predict_proba()`` or ``scores()``."""
 
     def __init__(self, alpha: float = 0.3) -> None:
-        if alpha <= 0:
+        if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) or not math.isfinite(alpha) or alpha <= 0:
             raise ValueError("alpha must be > 0, got %r" % (alpha,))
         self.alpha = alpha
         self.labels = []
@@ -76,6 +88,10 @@ class DialectClassifier:
         return out
 
     def predict_proba(self, text: str) -> Dict[str, float]:
+        """Return probabilities by label; values sum to 1.
+
+        Raises ``ValueError`` if the classifier has not been fitted.
+        """
         sc = self.scores(text)
         m = max(sc.values())
         exps = {l: math.exp(s - m) for l, s in sc.items()}
@@ -83,6 +99,10 @@ class DialectClassifier:
         return {l: e / z for l, e in exps.items()}
 
     def predict(self, text: str) -> str:
+        """Return the label with the highest score.
+
+        Raises ``ValueError`` if the classifier has not been fitted.
+        """
         sc = self.scores(text)
         return max(sc, key=sc.get)
 
@@ -94,11 +114,13 @@ class DialectClassifier:
         return sum(self.predict(t) == l for t, l in pairs) / len(pairs)
 
     def save(self, path: Union[str, PathLike]) -> None:
+        """Write ``alpha``, feature counts and priors to a UTF-8 JSON file."""
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"alpha": self.alpha, "counts": self.counts, "priors": self.priors}, f, ensure_ascii=False)
 
     @classmethod
     def load(cls, path: Union[str, PathLike]) -> "DialectClassifier":
+        """Load a saved model, raising ``ValueError`` if it is malformed or incomplete."""
         try:
             with open(path, encoding="utf-8") as f:
                 d = json.load(f)
@@ -112,6 +134,8 @@ class DialectClassifier:
             raise ValueError(f"{path} is not a valid saved DialectClassifier model")
         counts = d["counts"]
         if not isinstance(counts, dict) or not all(isinstance(v, dict) for v in counts.values()):
+            raise ValueError(f"{path} is not a valid saved DialectClassifier model")
+        if not isinstance(d["priors"], dict) or set(d["priors"]) != set(counts):
             raise ValueError(f"{path} is not a valid saved DialectClassifier model")
         c = cls(d["alpha"])
         c.counts, c.priors = d["counts"], d["priors"]
@@ -158,6 +182,7 @@ def predict_dialect(text: str) -> Optional[str]:
     """Predict one of MSA, EGY, GLF, LEV, MAG using the built-in toy baseline.
 
     Returns None if text is empty, only whitespace, or holds no Arabic letter."""
+    _check_text(text, "predict_dialect")
     if not text.strip() or not _has_arabic_letter(text):
         return None
     return default_classifier().predict(text)

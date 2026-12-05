@@ -7,7 +7,9 @@ Python, with no dependencies and no model downloads.
 ## The rules that matter
 
 1. **No dependencies and no downloaded models.** The package must stay installable with
-   `pip install shamy-arabic-nlp` and nothing else.
+   `pip install shamy-arabic-nlp` and nothing else. Test-only tools are fine: add them to
+   the `dev` group in `[dependency-groups]` and commit the updated `uv.lock` (`uv lock`)
+   with the change.
 2. **Python 3.8 or newer.** CI runs the suite on 3.8 through 3.13.
 3. **Tests come with the change.** Every new function or behaviour change needs a test in
    `tests/test_arabic.py`.
@@ -24,14 +26,17 @@ Python, with no dependencies and no model downloads.
 
 ## Setting up
 
+The project is managed with [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
 ```bash
 git clone https://github.com/omarelshamy25x/shamy-arabic-nlp.git
 cd shamy-arabic-nlp
-python3 -m venv .venv && . .venv/bin/activate
-pip install -e .
-pip install pytest
-pytest -q
+uv sync
+uv run pytest -q
 ```
+
+`uv sync` creates `.venv`, installs the package in editable mode and adds the test
+dependency at the version pinned in `uv.lock`.
 
 ## Where help is most useful
 
@@ -50,6 +55,12 @@ pytest -q
 - New dependencies, downloaded model files, or training data of unclear licence.
 - Word lists with no source.
 - Changes that only improve a reported metric.
+
+## Claiming an issue
+
+Say so on the issue and wait for a reply before you start. One account can hold up to
+three claimed issues at a time: claim more and the first three stand, while the rest stay
+open for other people until those are done.
 
 ## Pull requests
 

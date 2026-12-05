@@ -6,6 +6,8 @@ is applied first, then letter rules.
 """
 import re
 
+from .normalize import _check_text
+
 # Digits used as letters
 _DIGIT_MAP = {"2": "ء", "3": "ع", "4": "ش", "5": "خ", "6": "ط", "7": "ح", "8": "غ", "9": "ق"}
 _DIGRAPHS = [  # longest first
@@ -66,7 +68,34 @@ LEXICON = {
     "2a7mar": "أحمر", "fo2": "فوق",
     # Lexicon batch 26
     "beta3t": "بتاعت", "ma4oftsh": "ماشفتش", "fo2eer": "فقير", "tab2a": "طبقة", "ta2reban": "تقريبا", "ba2olak": "بقولك",
+    "iskandariya": "اسكندرية",
+    "gay3an": "جعان", "wi7sha": "وحشة",
+    # Issue #258: Egyptian "also". Source: Talk in Arabic, "How to say also and too in
+    # Egyptian Arabic" (talkinarabic.com/egyptian/grammar/also/), which uses برضو.
+    "bardo": "برضو",
+    # Issue #297: everyday feeling words. The letter rules drop the long alef of -an endings.
+    # Spellings are the standard Arabic forms of these words (za3lan = angry, farhan = happy,
+    # 3atshan = thirsty, ga3an = hungry, na3san = sleepy, mabsoot = happy/glad).
+    "za3lan": "زعلان", "farhan": "فرحان", "3atshan": "عطشان",
+    "ga3an": "جعان", "na3san": "نعسان", "mabsoot": "مبسوط",
+    # Lexicon batch 3
+    "3shan": "عشان", "khalas": "خلاص", "ezzay": "ازاي", "ta7iya": "تحية", "salama": "سلامة", "sha3er": "شاعر",
+    # Issue #290: holiday and wish words. Source: the standard Arabic spellings of these
+    # greetings (كل سنة وانت طيب, رمضان كريم, حمدلله على السلامة, تحياتي), as given in the issue.
+    # Phrase keys (with a space) are matched as whole phrases before word conversion.
+    "kol": "كل", "sana": "سنة", "tayeb": "طيب", "ramadan": "رمضان", "ta7iyati": "تحياتي",
+    "ramadan kareem": "رمضان كريم", "el salama": "السلامة",
 }
+
+# Multi-word LEXICON keys. They are replaced before the text is split into tokens, so the
+# word rules cannot change them first. A phrase is not matched inside a URL, handle or
+# email address, or inside a longer word.
+_PHRASE_RE = re.compile(
+    r"(?<![A-Za-z0-9'@#_./:-])("
+    + "|".join(re.escape(p) for p in sorted((k for k in LEXICON if " " in k), key=len, reverse=True))
+    + r")(?![A-Za-z0-9'_/])",
+    re.I,
+)
 
 # Words ending in -a that keep a plain alef (greetings, adverbs and particles).
 _KEEP_FINAL_A = {"mar7aba", "hona", "hena", "bara", "gowa", "wara", "fo2", "ta7t"}
@@ -149,7 +178,13 @@ def _convert_word(w: str) -> str:
 
 
 def is_arabizi(text: str) -> bool:
-    """True if text looks like Latin-script Arabic: Latin letters plus Arabizi digits or known words."""
+    """True if at least one in four tokens looks like Latin-script Arabic.
+
+    A token counts when it is a known lexicon word, or has at least three
+    letters and an Arabizi digit next to a letter. Empty text and any text
+    containing Arabic-script letters return ``False``.
+    """
+    _check_text(text, "is_arabizi")
     toks = [t.lower() for t in _TOKEN.findall(text)]
     if not toks or re.search("[\u0600-\u06FF]", text):
         return False
@@ -173,6 +208,8 @@ def arabizi_to_arabic(text: str) -> str:
     punctuation. A trailing comma or question mark on a URL without a query
     or fragment is treated as sentence punctuation.
     """
+    _check_text(text, "arabizi_to_arabic")
+    text = _PHRASE_RE.sub(lambda m: LEXICON[m.group(1).lower()], text)
     if not _TOKEN_OR_HANDLE.search(text):
         return text
 

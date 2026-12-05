@@ -22,7 +22,7 @@ Arabic text tools in pure Python: normalization, Arabizi (Latin chat Arabic) to 
 ## بداية سريعة
 
 ```bash
-pip install shamy-arabic-nlp
+uv add shamy-arabic-nlp    # or: pip install shamy-arabic-nlp
 ```
 
 ```python
@@ -48,7 +48,7 @@ pip install shamy-arabic-nlp
 ## Install
 
 ```bash
-pip install shamy-arabic-nlp
+uv add shamy-arabic-nlp    # or: pip install shamy-arabic-nlp
 ```
 
 Python 3.8 or newer. No dependencies.
@@ -61,6 +61,7 @@ from shamy_arabic import (
     arabizi_to_arabic, is_arabizi,
     DialectClassifier, default_classifier, predict_dialect, DIALECTS,
 )
+from shamy_arabic.normalize import fold_presentation_forms
 
 normalize("أَحْمَد  إبراهيم آمن؟")        # 'احمد ابراهيم امن?'
 normalize("مصرررر ٣")                     # 'مصر 3'
@@ -71,6 +72,7 @@ normalize("مدرسة")                        # 'مدرسة'  (left alone by de
 strip_diacritics("مُحَمَّدٌ")              # 'محمد'
 to_ascii_digits("٢٠٢٤ و۱۲")                # '2024 و12'
 squeeze_repeats("جداااا", 1)               # 'جدا'
+fold_presentation_forms("ﻻ ﷲ ﻣﺮﺣﺒﺎ")      # 'لا الله مرحبا' (normalize() calls this too)
 
 arabizi_to_arabic("ana 3ayez a2ol 7aga")  # 'انا عايز اقول حاجة'
 arabizi_to_arabic("ahlan, ezayak?")       # 'اهلا، ازيك؟'
@@ -78,6 +80,17 @@ is_arabizi("ana 3ayez a2ol 7aga")         # True
 
 predict_dialect("ازيك يا باشا عامل ايه")   # 'EGY'
 ```
+
+## Examples
+
+Runnable scripts live in [`examples/`](examples/):
+
+- `quickstart.py` — normalize, convert Arabizi, predict a dialect in one pass.
+- `normalize_options.py` — every `normalize()` switch side by side on one string.
+- `extend_lexicon.py` — add a word to `LEXICON` for the current process.
+- `train_and_save.py` — fit a `DialectClassifier`, save it, load it, predict.
+
+Run any of them with `python examples/quickstart.py` from the repo root.
 
 ## API
 
@@ -87,6 +100,7 @@ predict_dialect("ازيك يا باشا عامل ايه")   # 'EGY'
 | `strip_diacritics` | `(text)` | Removes harakat, shadda, sukun, dagger alef and tatweel. |
 | `to_ascii_digits` | `(text)` | Arabic-Indic and Persian digits to `0-9`. |
 | `squeeze_repeats` | `(text, keep=2)` | Collapses runs of 3+ identical characters. |
+| `fold_presentation_forms` | `(text)` | Converts Arabic presentation forms to normal letters; import it from `shamy_arabic.normalize`. `normalize()` already calls it. |
 | `arabizi_to_arabic` | `(text)` | Converts Arabizi words, leaves Arabic text and numbers alone. |
 | `is_arabizi` | `(text)` | Heuristic: Latin letters plus Arabizi digits or known words. |
 | `DialectClassifier` | `(alpha=0.3)` | `.fit(data)`, `.predict(text)`, `.predict_proba(text)`, `.accuracy(data)`, `.save(path)`, `DialectClassifier.load(path)`. `predict`, `predict_proba` and `scores` raise `ValueError` ("classifier is not fitted") before `fit()`. |
@@ -120,23 +134,28 @@ For real work, retrain on a proper dataset. MADAR and NADI are the usual startin
 
 ## Development
 
+The project is managed with [uv](https://docs.astral.sh/uv/).
+
 ```bash
 git clone https://github.com/omarelshamy25x/shamy-arabic-nlp.git
 cd shamy-arabic-nlp
-pip install -e .
-pip install pytest
-pytest -q
+uv sync
+uv run pytest -q
 ```
+
+`uv sync` creates `.venv`, installs the package in editable mode and adds the test
+dependency (`pytest`) at the version pinned in `uv.lock`. `uv build` produces the
+sdist and wheel.
 
 ## Contributing
 
 Contributions are welcome, including small ones. You do not need to ask first.
 
-1. Pick an issue labelled [`good first issue`](https://github.com/omarelshamy25x/shamy-arabic-nlp/labels/good%20first%20issue) and comment that you are taking it.
-2. Fork the repo and install it with `pip install -e .`, then run `python -m pytest`.
+1. Pick an issue labelled [`good first issue`](https://github.com/omarelshamy25x/shamy-arabic-nlp/labels/good%20first%20issue) and comment that you are taking it. One account holds at most three claimed issues at a time; the rest stay open until those are done.
+2. Fork the repo, run `uv sync`, then run `uv run pytest`.
 3. Make one focused change with a test, and open a pull request that says what it changes and why.
 
-Details are in [CONTRIBUTING.md](CONTRIBUTING.md). Arabic and English are both fine in issues and pull requests.
+Details are in [CONTRIBUTING.md](CONTRIBUTING.md). Arabic and English are both fine in issues and pull requests. What changed between versions is in [CHANGELOG.md](CHANGELOG.md).
 
 
 ## License

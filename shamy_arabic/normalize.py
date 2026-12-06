@@ -2,9 +2,9 @@
 import re
 import unicodedata
 
-_PRESENTATION_FORMS = re.compile("[\uFB50-\uFDFF\uFE70-\uFEFF]")
+_PRESENTATION_FORMS = re.compile("[\uFB50-\uFDFF\uFE70-\uFEFF\U0001EE00-\U0001EEFF]")
 _INVISIBLE = str.maketrans("", "", "\u200b\u200c\u200e\u200f\ufeff")
-_DIACRITICS = re.compile("[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]")
+_DIACRITICS = re.compile("[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08E1\u08E3-\u08FF]")
 _TATWEEL = "\u0640"
 _AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 _AR_NUMBER_SEPARATORS = str.maketrans({"٫": ".", "٬": ","})
@@ -16,7 +16,10 @@ _SPACES = re.compile(r"\s+")
 
 
 def fold_presentation_forms(text: str) -> str:
-    """Presentation forms (U+FB50-U+FDFF, U+FE70-U+FEFF) to normal Arabic letters.
+    """Presentation forms and Arabic mathematical letters to normal Arabic letters.
+
+    Folds U+FB50-U+FDFF and U+FE70-U+FEFF (presentation forms) and U+1EE00-U+1EEFF
+    (Arabic mathematical alphabetic symbols), using NFKC.
 
     Only characters in those ranges change, so digits, separators and other text stay as they are.
     """

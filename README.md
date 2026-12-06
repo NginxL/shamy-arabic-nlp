@@ -42,7 +42,20 @@ uv add shamy-arabic-nlp    # or: pip install shamy-arabic-nlp
 ## What is in here
 
 1. **Normalizer** (`shamy_arabic.normalize`): strips tashkeel and tatweel, unifies alef forms, converts Arabic-Indic and Persian digits to 0-9, maps Arabic punctuation, collapses stretched letters and extra whitespace. Every rule is a keyword argument you can turn off.
-2. **Arabizi to Arabic** (`shamy_arabic.arabizi_to_arabic`): rule based conversion tuned for Egyptian, Levantine and Gulf chat spelling. Handles the digit letters (2 3 5 6 7 8 9), digraphs (sh kh gh th dh ch), the `el`/`al` definite article, word-final `-a` as ta marbuta (`madrasa` -> `مدرسة`), and a lexicon of common Egyptian, Levantine and Gulf words (`3ayez` -> `عايز`, `a2ol` -> `اقول`, `7aga` -> `حاجة`). `is_arabizi()` tells you whether a string looks like Arabizi at all.
+2. **Arabizi to Arabic** (`shamy_arabic.arabizi_to_arabic`): rule based conversion tuned for Egyptian, Levantine and Gulf chat spelling. Handles digraphs (sh kh gh th dh ch), the `el`/`al` definite article, word-final `-a` as ta marbuta (`madrasa` -> `مدرسة`), and a lexicon of common Egyptian, Levantine and Gulf words (`3ayez` -> `عايز`, `a2ol` -> `اقول`, `7aga` -> `حاجة`). `is_arabizi()` tells you whether a string looks like Arabizi at all.
+
+   | Digit | Usually represents | Converter example |
+   | --- | --- | --- |
+   | 2 | hamza ء, or qaf ق in Egyptian | `a2ol` → `اقول`, `2ahwa` → `قهوة` |
+   | 3 | ع | `3ayez` → `عايز` |
+   | 5 | خ | `5alas` → `خلس` |
+   | 6 | ط | `6ayeb` → `طيب` |
+   | 7 | ح | `7aga` → `حاجة` |
+   | 8 | غ | `8ali` → `غلي` |
+   | 9 | ق | `9alb` → `قلب` |
+
+   These digits stand in for Arabic consonants such as ع خ ح غ ط ق that have no single English-letter equivalent; short vowels are normally unwritten in Arabic script. The digit `2` is ambiguous: letter rules use ء, while the lexicon supplies common qaf spellings.
+
 3. **Dialect classifier** (`shamy_arabic.DialectClassifier`): multinomial Naive Bayes over word and character n-grams for MSA, Egyptian (EGY), Gulf (GLF), Levantine (LEV) and Maghrebi (MAG). Ships with a small seed corpus, trains on your own data in a few lines, and serializes to JSON.
 
 ## Install
@@ -106,6 +119,22 @@ Run any of them with `python examples/quickstart.py` from the repo root.
 | `DialectClassifier` | `(alpha=0.3)` | `.fit(data)`, `.predict(text)`, `.predict_proba(text)`, `.accuracy(data)`, `.save(path)`, `DialectClassifier.load(path)`. `predict`, `predict_proba` and `scores` raise `ValueError` ("classifier is not fitted") before `fit()`. |
 | `default_classifier` | `()` | Lazily trained classifier over the built-in corpus. |
 | `predict_dialect` | `(text)` | One of `DIALECTS = ("MSA", "EGY", "GLF", "LEV", "MAG")`, or `None` for empty or whitespace-only text. |
+
+`normalize()` applies each step independently. These examples show the exact output
+with an option enabled and disabled:
+
+| Option | Default | Input | Enabled | Disabled |
+| --- | --- | --- | --- | --- |
+| `alef` | `True` | `أحمد` | `احمد` | `أحمد` |
+| `ya` | `False` | `على` | `علي` | `على` |
+| `ta_marbuta` | `False` | `مدرسة` | `مدرسه` | `مدرسة` |
+| `digits` | `True` | `سنة ٢٠٢٦` | `سنة 2026` | `سنة ٢٠٢٦` |
+| `punct` | `True` | `أهلاً؟` | `اهلا?` | `اهلا؟` |
+| `repeats` | `1` | `جداااا` | `جدا` | `جداااا` (`repeats=0`) |
+| `diacritics` | `True` | `مُحَمَّدٌ` | `محمد` | `مُحَمَّدٌ` |
+
+Enabling `ya` or `ta_marbuta` is lossy: it merges letters that can represent
+different spellings in dialect text.
 
 ### Training on your own data
 

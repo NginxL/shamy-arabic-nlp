@@ -5,7 +5,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Documentation
+- Replace the vague Arabizi digit-letter description with a verified conventions table and explain the ambiguity of `2` (#299).
+
+### Fixed
+- `arabizi_to_arabic()` now converts `kitaab` and `fatoora` to كتاب and فاتورة instead of كيتاب and فتورة (#367).
+- `arabizi_to_arabic()` now converts `ta3bana`, `ge3an`, `kasalan`, `mabsout`, `z3lan` and `momken` to their real Arabic words (#355).
+- `arabizi_to_arabic()` now converts `bismillah` to بسم الله instead of بيسميلله (#239).
+- `arabizi_to_arabic()` now converts `roz`, `sokkar`, `qotta`, `sammak`, `salata` and `borto2al` to رز, سكر, قطة, سمك, سلطة and برتقال instead of letter-rule spellings (#354).
+- `arabizi_to_arabic()` now converts `sahlan` to سهلا and `jazilan` to جزيلا instead of ending them in ن (#235).
+- Reject named labels with no training sentences instead of silently dropping them, preserving empty-dataset behavior (#228).
+- `arabizi_to_arabic()` now converts `3arabiyya` and `3arabiya` to عربية instead of a word with extra ي letters (#243).
+- `fold_presentation_forms()` and `normalize()` now fold Arabic mathematical alphabetic symbols (U+1EE00-U+1EEFF) to normal Arabic letters (#227).
+- `strip_diacritics()` and `normalize()` now remove Arabic Extended-A Quranic vowel marks (U+08D3-U+08E1, U+08E3-U+08FF) (#226).
+
 ### Added
+- Seeded 5,000-input idempotence tests with base Arabic and extended presentation-form/Persian character pools (#142).
+- Parameterized end-to-end coverage for Persian digits, lookalike letters and mixed text through `normalize()` (#320).
+- Regression test that loading a missing classifier model raises `FileNotFoundError` (#337).
+- Parameterized tests that `alef=False` preserves أ, إ and آ while default normalization folds them to ا (#314).
+- Regression test that fitting a one-shot generator produces the same classifier labels and scores as fitting a list (#338).
 - Added edge-case tests for `strip_diacritics()` and `squeeze_repeats()` covering empty input, non-Arabic text, `keep=1` and `keep=3`, a tatweel run and mixed scripts (#312).
 - Added a subprocess regression test that runs `examples/quickstart.py` from another directory (#158).
 - Added guards that every public `__all__` name exists and that `DIALECTS` keeps its documented order (#156).
@@ -17,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added API docstrings for `DialectClassifier.predict()`, `predict_proba()`, `save()` and `load()` (#163).
 - Regression coverage that saved models keep Arabic features as readable UTF-8 instead of `\\u` escapes (#165).
 - Documented the one-in-four-token threshold and Arabic-letter exclusion used by `is_arabizi()` (#166).
+- Arabizi `azay` (Egyptian "how") converts to `ازاي` instead of `ازي` (#257).
 - Arabizi `bardo` (Egyptian "also") converts to `برضو` instead of `بردو` (#258).
 - Arabizi holiday and wish words and phrases (`kol sana w enta tayeb`, `ramadan kareem`, `el salama`, `ta7iyati`) convert to their standard spelling (#290).
 - Arabizi feeling words `za3lan`, `farhan`, `3atshan`, `ga3an`, `na3san` and `mabsoot` keep their long alef or vowel (`زعلان`, `فرحان`, `عطشان`, `جعان`, `نعسان`, `مبسوط`) (#297).
@@ -29,9 +49,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Regression coverage for large numbers, decimals, thousands separators, Arabic-Indic digits, and repeat-handling options in `normalize()`.
 - `normalize()` folds Persian kaf, Persian yeh and Urdu heh doachashmee to their Arabic counterparts.
 - `normalize()` converts the Arabic decimal and thousands separators when digit normalization is enabled; `to_ascii_digits()` remains limited to digit conversion.
+- Direct tests of presentation-form folding for lam-alef and beh, with unchanged plain text and digits (#318).
+- Python 3.12 mypy CI job and classifier typing fixes, with no ignored errors (#143; Arabic NLP repository).
 
 ### Fixed
 - `arabizi_to_arabic()` keeps the final alef in `mar7aba` (including capitalized and punctuated forms), matching `marhaba`.
+- Added lexicon entries for common Arabizi spellings of inshallah, mashallah, subhanallah, wallahi, yarab and elhamdulella, which converted to broken words (#288).
 - `DialectClassifier.load()` rejects a model whose `priors` keys differ from its `counts` keys with `ValueError` ("not a valid saved DialectClassifier model"), instead of loading it and failing later in `predict()` with `KeyError`.
 
 ### Changed

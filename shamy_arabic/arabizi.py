@@ -78,6 +78,15 @@ LEXICON = {
     # 3atshan = thirsty, ga3an = hungry, na3san = sleepy, mabsoot = happy/glad).
     "za3lan": "زعلان", "farhan": "فرحان", "3atshan": "عطشان",
     "ga3an": "جعان", "na3san": "نعسان", "mabsoot": "مبسوط",
+    # Issue #288: common Arabizi spellings of religious phrases. The letter rules turn the
+    # doubled l and the 2 in these words into broken letters. Spellings and expected forms
+    # are the standard Arabic ones given in the issue.
+    "inshalla": "ان شاء الله", "enshalla": "ان شاء الله", "enshallah": "ان شاء الله",
+    "mashalla": "ما شاء الله", "masha2allah": "ما شاء الله", "subhanallah": "سبحان الله",
+    "walahi": "والله", "wallahy": "والله", "yarab": "يا رب", "elhamdulella": "الحمد لله",
+    # Issue #239: "bismillah". Source: the standard written form of the formula بسم الله
+    # (the basmala that opens the Quran), which is the spelling used for this phrase.
+    "bismillah": "بسم الله",
     # Lexicon batch 3
     "3shan": "عشان", "khalas": "خلاص", "ezzay": "ازاي", "ta7iya": "تحية", "salama": "سلامة", "sha3er": "شاعر",
     # Issue #290: holiday and wish words. Source: the standard Arabic spellings of these
@@ -85,6 +94,32 @@ LEXICON = {
     # Phrase keys (with a space) are matched as whole phrases before word conversion.
     "kol": "كل", "sana": "سنة", "tayeb": "طيب", "ramadan": "رمضان", "ta7iyati": "تحياتي",
     "ramadan kareem": "رمضان كريم", "el salama": "السلامة",
+    # Issue #257: Egyptian "how". Source: the same word as the existing ezay and ezzay
+    # entries (ازاي), which the issue gives as the expected spelling of this variant.
+    "azay": "ازاي",
+    # Issue #235: the accusative (-an) forms of two greeting/thanks words. Source: the standard
+    # Arabic phrases أهلاً وسهلاً and شكراً جزيلاً, where these words take the ا ending. The letter
+    # rules write the final -an as ن, which is wrong here. Do not generalise to a -an rule.
+    "sahlan": "سهلا", "jazilan": "جزيلا",
+    # Issue #243: "3arabiyya" and "3arabiya" mean عربية (Arabic). Source: the expected
+    # spelling given in the issue. The letter rules turned the doubled yy and final a into
+    # extra ي and ي-ة letters.
+    "3arabiyya": "عربية", "3arabiya": "عربية",
+    # Issue #354: common food and animal words. Source: the standard Arabic spellings given
+    # in the issue (رز rice, سكر sugar, قطة cat, سمك fish, سلطة salad, برتقال orange).
+    "roz": "رز", "sokkar": "سكر", "qotta": "قطة", "sammak": "سمك", "salata": "سلطة",
+    "borto2al": "برتقال",
+    # Lexicon batch 30: everyday feeling and state words. Source: the expected spellings
+    # given in issue #355 (standard Arabic forms: تعبانة, جعان, كسلان, مبسوط, زعلان, ممكن).
+    # The letter rules drop the long alef of -an endings and turn the 3 and the ma- prefix
+    # into broken letters.
+    "ta3bana": "تعبانة", "ge3an": "جعان", "kasalan": "كسلان", "mabsout": "مبسوط",
+    "z3lan": "زعلان", "momken": "ممكن",
+    # Issue #367: "kitaab" (book) and "fatoora" (invoice) spell a long vowel by doubling
+    # it. Source: the expected spellings given in the issue (كتاب, فاتورة). The letter
+    # rules read the i and the oo as ي and و, so the long alef these two words carry is
+    # lost.
+    "kitaab": "كتاب", "fatoora": "فاتورة",
 }
 
 # Multi-word LEXICON keys. They are replaced before the text is split into tokens, so the

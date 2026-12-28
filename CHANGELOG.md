@@ -28,6 +28,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   and CITATION.cff, so a reader who builds from source can run the suite and read what
   changed. This needs the next release to reach PyPI; it is written here so it cannot be
   missed when that release is cut.
+- Tested on Python 3.14 and 3.15. Both are in the CI matrix and in the classifiers, so the
+  PyPI sidebar and the badge list stop claiming 3.13 is the newest version this runs on.
+  The suite passes on both unchanged.
 
 ## [0.4.0] - 2026-12-14
 

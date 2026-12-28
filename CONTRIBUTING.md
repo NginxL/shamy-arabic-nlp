@@ -10,7 +10,7 @@ Python, with no dependencies and no model downloads.
    `pip install shamy-arabic-nlp` and nothing else. Test-only tools are fine: add them to
    the `dev` group in `[dependency-groups]` and commit the updated `uv.lock` (`uv lock`)
    with the change.
-2. **Python 3.8 or newer.** CI runs the suite on 3.8 through 3.13.
+2. **Python 3.8 or newer.** CI runs the suite on 3.8 through 3.15.
 3. **Tests come with the change.** Every new function or behaviour change needs a test in
    `tests/test_arabic.py`.
 4. **Lexicon entries have to be real.** If you add a word to `LEXICON` in

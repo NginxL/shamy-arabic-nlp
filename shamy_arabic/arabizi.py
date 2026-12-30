@@ -6,7 +6,7 @@ is applied first, then letter rules.
 """
 import re
 
-from .dialect import _has_arabic_letter
+from .dialect import _ARABIC_LETTER_BLOCKS, _has_arabic_letter
 from .normalize import _check_text
 
 # Digits used as letters
@@ -363,6 +363,26 @@ LEXICON = {
     # بحر sea, راجل man, شاطر clever).
     "mesafer": "مسافر", "3asfour": "عصفور", "shaghal": "شغال",
     "bahr": "بحر", "rageel": "راجل", "shater": "شاطر",
+    # Issue #45: digit-free words that the is_arabizi() gate would otherwise read as English
+    # and leave as typed, so the sentence around them stops converting. Source: the rule in
+    # the issue thread, which names both (مدرسة school, شوف see/look).
+    "madrasa": "مدرسة", "shof": "شوف",
+    # Issue #45, the rest of the same list: every digit-free word the suite already expected
+    # to convert. The gate would leave each of these as typed, so they are named here. Source
+    # for each is the test that landed with it, which asserts the spelling on the right:
+    #   sa'al سأل, ra's رأس, shay' شيء, 'amal أمل, mas'ala مسألة, mas'uul مسؤول (issue #464)
+    #   bada' بدأ, qara' قرأ, lu'lu' لؤلؤ, mo'tam مؤتم, bi'r بئر, ri'a رئة, be'r بئر,
+    #   as'ela اسئلة, mar'a مرأة, yas'al يسأل (issue #464)
+    #   xayr خير, xams خمس, x خ (issue #473)
+    #   sekka سكة, bakka بكة, dalla دلة, shadda شدة, salla سلة (doubled consonants)
+    #   kareem كريم (the holiday-phrase test)
+    "sa'al": "سأل", "ra's": "رأس", "shay'": "شيء", "'amal": "أمل",
+    "mas'ala": "مسألة", "mas'uul": "مسؤول", "bada'": "بدأ", "qara'": "قرأ",
+    "lu'lu'": "لؤلؤ", "mo'tam": "مؤتم", "bi'r": "بئر", "ri'a": "رئة", "be'r": "بئر",
+    "as'ela": "اسئلة", "mar'a": "مرأة", "yas'al": "يسأل",
+    "xayr": "خير", "xams": "خمس", "x": "خ",
+    "sekka": "سكة", "bakka": "بكة", "dalla": "دلة", "shadda": "شدة", "salla": "سلة",
+    "kareem": "كريم",
 }
 
 # Multi-word LEXICON keys. They are replaced before the text is split into tokens, so the
@@ -539,6 +559,30 @@ def _convert_word(w: str) -> str:
     return "".join(out)
 
 
+# An el- or al- word with a real stem behind it: "elbent", "al7ad". The article alone is in
+# LEXICON, so this is only about words the article is attached to.
+_ARTICLE_TOKEN = re.compile(r"^(?:el|al)[a-z]{3,}$")
+_ARABIZI_DIGITS = "23456789"
+
+
+def _looks_arabizi_token(t: str) -> bool:
+    """True if one token is evidence of Arabizi, not of English."""
+    if t in LEXICON:
+        return True
+    if _ARTICLE_TOKEN.match(t):
+        return True
+    return sum(c.isalpha() for c in t) >= 3 and bool(
+        re.search(r"[a-z][" + _ARABIZI_DIGITS + r"]|[" + _ARABIZI_DIGITS + r"]'?[a-z]", t)
+    )
+
+
+# The text between Arabic-script runs. Each of those stretches is judged on its own, because
+# is_arabizi() answers False for any text holding an Arabic letter.
+_ARABIC_RUN = re.compile(
+    "([" + "".join(f"{lo}-{hi}" for lo, hi in _ARABIC_LETTER_BLOCKS) + "]+)"
+)
+
+
 def is_arabizi(text: str) -> bool:
     """True if at least one in four tokens looks like Latin-script Arabic.
 
@@ -552,31 +596,25 @@ def is_arabizi(text: str) -> bool:
     toks = [t.lower() for t in _TOKEN.findall(text)]
     if not toks or _has_arabic_letter(text):
         return False
-    hits = sum(
-        1
-        for t in toks
-        if t in LEXICON
-        or (
-            sum(c.isalpha() for c in t) >= 3
-            and re.search(r"[a-z][2356789]|[2356789]'?[a-z]", t)
-        )
-    )
+    hits = sum(1 for t in toks if _looks_arabizi_token(t))
     return hits / len(toks) >= 0.25
 
 
-def arabizi_to_arabic(text: str) -> str:
-    """Convert Arabizi words to Arabic script, preserving spaces and Arabic text.
+def _probe(segment: str) -> str:
+    """The segment with links, emails and handles blanked out, for the is_arabizi() test."""
+    def blank(m):
+        tok = m.group(0)
+        if m.lastgroup in {"url", "email"} or tok[0] in "@#":
+            return " "
+        return tok
 
-    Numbers, mentions, hashtags, HTTP(S)/www links and common email addresses
-    stay unchanged. Outside links, commas and question marks become Arabic
-    punctuation. A trailing comma or question mark on a URL without a query
-    or fragment is treated as sentence punctuation.
-    """
-    _check_text(text, "arabizi_to_arabic")
-    text = _PHRASE_RE.sub(lambda m: LEXICON[m.group(1).lower()], text)
-    text = _ARTICLE_SPACE_RE.sub(lambda m: m.group(1).rstrip(" \t-"), text)
-    if not _TOKEN_OR_HANDLE.search(text):
-        return text
+    return _CONVERSION_TOKEN.sub(blank, segment)
+
+
+def _convert_segment(segment: str) -> str:
+    """Convert one Latin-script stretch that has already been judged Arabizi."""
+    segment = _PHRASE_RE.sub(lambda m: LEXICON[m.group(1).lower()], segment)
+    segment = _ARTICLE_SPACE_RE.sub(lambda m: m.group(1).rstrip(" \t-"), segment)
 
     def repl(m):
         tok = m.group(0)
@@ -590,11 +628,38 @@ def arabizi_to_arabic(text: str) -> str:
         if tok == "?":
             return "؟"
         if tok == ",":
-            before = text[m.start() - 1 : m.start()]
-            after = text[m.end() : m.end() + 1]
+            before = segment[m.start() - 1 : m.start()]
+            after = segment[m.end() : m.end() + 1]
             if before.isdigit() and after.isdigit():
                 return ","
             return "،"
         return _convert_word(tok)
 
-    return _CONVERSION_TOKEN.sub(repl, text)
+    return _CONVERSION_TOKEN.sub(repl, segment)
+
+
+def arabizi_to_arabic(text: str) -> str:
+    """Convert Arabizi words to Arabic script, preserving spaces and Arabic text.
+
+    Text that does not look like Arabizi is left exactly as it is, punctuation
+    included: ``arabizi_to_arabic("really?")`` returns ``"really?"``. The test is
+    per Latin-script stretch, so mixed text still converts its Arabizi part.
+
+    Numbers, mentions, hashtags, HTTP(S)/www links and common email addresses stay
+    unchanged. Inside Arabizi, commas and question marks become Arabic punctuation.
+    A trailing comma or question mark on a URL without a query or fragment is
+    treated as sentence punctuation.
+    """
+    _check_text(text, "arabizi_to_arabic")
+    if not _TOKEN_OR_HANDLE.search(text):
+        return text
+
+    out = []
+    for segment in _ARABIC_RUN.split(text):
+        if not segment:
+            continue
+        if _has_arabic_letter(segment) or not is_arabizi(_probe(segment)):
+            out.append(segment)
+        else:
+            out.append(_convert_segment(segment))
+    return "".join(out)

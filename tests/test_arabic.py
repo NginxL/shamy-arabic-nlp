@@ -1128,8 +1128,10 @@ def test_normalize_keeps_newlines():
     ("'ana", "أنا"),
     ("shay'", "شيء"),
     ("'amal", "أمل"),
-    ("'", ""),
-    ("''", ""),
+    # Issue #45: a segment with nothing to convert is left as typed, so a lone apostrophe
+    # stays instead of being deleted.
+    ("'", "'"),
+    ("''", "''"),
 ])
 def test_arabizi_apostrophe_is_hamza(src, exp):
     """An apostrophe is a hamza (ayn spellings are lexicon entries), issue #439."""
@@ -2013,9 +2015,39 @@ def test_arabizi_comma_inside_number_is_kept(src, exp):
 
 
 @pytest.mark.parametrize("src,exp", [
-    ("hello, world", "هلو، ورلد"),
-    ("hello, world?", "هلو، ورلد؟"),
-    ("hello, 250", "هلو، 250"),
+    # Issue #45: none of this looks like Arabizi, so it is left exactly as typed, punctuation
+    # included. Until 0.5.0 these three came back as هلو، ورلد because the converter rewrote
+    # every Latin word it saw. Comma conversion inside Arabizi is covered below.
+    ("hello, world", "hello, world"),
+    ("hello, world?", "hello, world?"),
+    ("hello, 250", "hello, 250"),
 ])
-def test_arabizi_comma_outside_number_still_converts(src, exp):
+def test_arabizi_leaves_plain_english_alone(src, exp):
     assert arabizi_to_arabic(src) == exp
+
+
+def test_arabizi_comma_outside_number_still_converts_inside_arabizi():
+    """The comma rule still applies where the text is Arabizi (issue #45 keeps it working)."""
+    assert arabizi_to_arabic("ezak 3amel eh, ya shabab?") == "ازك عامل ايه، يا شباب؟"
+
+
+def test_arabizi_leaves_plain_english_sentences_untouched():
+    """Issue #45: plain English comes back exactly as typed, punctuation included."""
+    assert arabizi_to_arabic("really?") == "really?"
+    assert arabizi_to_arabic("see you, bye.") == "see you, bye."
+    assert arabizi_to_arabic("the meeting is at 5 pm, thanks.") == "the meeting is at 5 pm, thanks."
+
+
+def test_arabizi_still_converts_the_arabizi_part_of_mixed_text():
+    """Issue #45: the gate is per Latin-script stretch, so mixed text keeps converting."""
+    assert arabizi_to_arabic("النهاردة الجو حلو, 3ando 2 exam") == "النهاردة الجو حلو، عندو 2 اخم"
+    assert arabizi_to_arabic("ezak 3amel eh?") == "ازك عامل ايه؟"
+    assert arabizi_to_arabic("ana 3ayez madrasa, shof") == "انا عايز مدرسة، شوف"
+
+
+def test_is_arabizi_counts_articles_and_the_digit_four():
+    """Issue #45: an el- or al- word and a 4-as-shin word are evidence of Arabizi."""
+    assert is_arabizi("elbent")
+    assert is_arabizi("al7ad")
+    assert is_arabizi("4asl")
+    assert not is_arabizi("hello")

@@ -127,7 +127,7 @@ Run any of them with `python examples/quickstart.py` from the repo root.
 | `to_ascii_digits` | `(text)` | Arabic-Indic and Persian digits to `0-9`. |
 | `squeeze_repeats` | `(text, keep=2)` | Collapses runs of 3+ identical characters. |
 | `fold_presentation_forms` | `(text)` | Converts Arabic presentation forms to normal letters; import it from `shamy_arabic.normalize`. `normalize()` already calls it. |
-| `arabizi_to_arabic` | `(text)` | Converts Arabizi words, leaves Arabic text and numbers alone. |
+| `arabizi_to_arabic` | `(text)` | Converts Arabizi words; leaves Arabic text, numbers, and text that does not look like Arabizi as typed. |
 | `is_arabizi` | `(text)` | Heuristic: Latin letters plus Arabizi digits or known words. |
 | `DialectClassifier` | `(alpha=0.3)` | `.fit(data)`, `.predict(text)`, `.predict_proba(text)`, `.accuracy(data)`, `.per_class_accuracy(data)`, `.confusion(data)`, `.save(path)`, `DialectClassifier.load(path)`. `predict`, `predict_proba` and `scores` raise `ValueError` ("classifier is not fitted") before `fit()`. |
 | `default_classifier` | `()` | Lazily trained classifier over the built-in corpus. |
@@ -199,6 +199,12 @@ For real work, retrain on a proper dataset. MADAR and NADI are the usual startin
   an `x` stay as written rather than being transliterated (`text`, `next`, `box`, `max`), so an
   Arabizi word with an `x` that is not in `LEXICON` can be left alone too. The lexicon is where
   you fix that for your own domain.
+- **Text that does not look like Arabizi is left as typed.** `arabizi_to_arabic()` converts a
+  Latin-script stretch only when `is_arabizi()` finds evidence of Arabizi in it, so plain English
+  keeps its spelling and its punctuation (`really?` stays `really?`). Two consequences. A
+  digit-free Arabizi word that is not in `LEXICON` stays as typed, which is why `madrasa` and
+  `shof` are in it. And the gate is per stretch, not per word: one Arabizi word in a Latin run
+  converts the whole run, so English beside it is read as Arabizi too.
 - **Repeat collapsing is for Arabic letters only.** `normalize()` collapses a run of three or more
   only when the repeated character is an Arabic letter: `جداااا` becomes `جدا`, while `coool`,
   `!!!`, `😀😀😀` and a URL stay as written. Emphasis typed by repeating a Latin letter is not

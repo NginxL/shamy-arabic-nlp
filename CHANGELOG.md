@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **Behaviour change:** `arabizi_to_arabic()` converts a Latin-script stretch only when it looks
+  like Arabizi, so plain English comes back exactly as typed, punctuation included. `really?` is
+  now `really?`, and `see you, bye.` and `hello, world` are unchanged, where all three used to be
+  transliterated (issue #45). The test is `is_arabizi()` per stretch, so mixed text still converts
+  its Arabizi part: `النهاردة الجو حلو, 3ando 2 exam` still comes back with the second half in
+  Arabic. Anyone passing English through the converter will see different output, which is the
+  point of the change.
+- `is_arabizi()` counts more as evidence: an `el`/`al` word with a stem (`elbent`, `al7ad`), and
+  a `4` next to a letter as well as the other Arabizi digits (`4asl`). Twenty-five digit-free
+  words that the gate would otherwise leave as typed are now in `LEXICON`, each one a spelling
+  the suite already expected (`sa'al`, `ra's`, `bada'`, `xayr`, `sekka`, `kareem` and the rest,
+  listed together in `shamy_arabic/arabizi.py`). A lone apostrophe is kept instead of deleted.
+
 ### Fixed
 
 - `is_arabizi()` counts words spelled with a digit and an apostrophe, as Gulf chat writes غ ظ ض خ
